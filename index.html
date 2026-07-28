@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moto Money Stunter</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: #0f0f1a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+}
+#wrapper {
+    position: relative;
+    border: 3px solid #e94560;
+    border-radius: 14px;
+    box-shadow: 0 0 60px rgba(233,69,96,0.25), inset 0 0 20px rgba(233,69,96,0.05);
+}
+canvas { display: block; border-radius: 11px; background: #1a1a2e; }
+#hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 12px 18px; pointer-events: none; z-index: 10;
+    display: flex; justify-content: space-between; align-items: flex-start;
+}
+.hud-box {
+    background: rgba(0,0,0,0.7); padding: 6px 14px; border-radius: 8px;
+    color: #ccc; font-size: 12px; font-weight: 600;
+    backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.06);
+}
+.hud-box .v { font-size: 22px; color: #ffd700; }
+.hud-box .v.white { color: #fff; }
+.hud-box .v.red { color: #e94560; }
+.hud-box .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: #666; }
+.hud-right { text-align: right; }
+#trickPopup {
+    position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%);
+    color: #ffd700; font-size: 30px; font-weight: 900;
+    text-shadow: 0 0 30px rgba(255,215,0,0.5), 0 2px 10px rgba(0,0,0,0.8);
+    pointer-events: none; z-index: 10; text-align: center;
+    opacity: 0; transition: opacity 0.25s;
+    letter-spacing: 1px;
+}
+#comboPopup {
+    position: absolute; bottom: 55px; left: 50%; transform: translateX(-50%);
+    color: #ff6b6b; font-size: 18px; font-weight: 700;
+    text-shadow: 0 0 20px rgba(255,107,107,0.4);
+    pointer-events: none; z-index: 10; opacity: 0; transition: opacity 0.25s;
+}
+#moneyPopup {
+    position: absolute; top: 60px; right: 20px;
+    color: #4ecdc4; font-size: 20px; font-weight: 700;
+    pointer-events: none; z-index: 10;
+    opacity: 0; transition: opacity 0.3s;
+    text-shadow: 0 0 15px rgba(78,205,196,0.3);
+}
+#gameOver {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.88);
+    display: none; justify-content: center; align-items: center;
+    flex-direction: column; color: white; z-index: 20; border-radius: 11px;
+    backdrop-filter: blur(6px);
+}
+#gameOver h1 { font-size: 50px; color: #e94560; margin-bottom: 4px; letter-spacing: 2px; }
+#gameOver .sub { color: #888; font-size: 14px; margin-bottom: 15px; letter-spacing: 3px; text-transform: uppercase; }
+#gameOver .stat { font-size: 17px; margin: 3px 0; }
+#gameOver .stat span { color: #ffd700; }
+#gameOver .stat.dist span { color: #fff; }
+#gameOver button {
+    margin-top: 22px; padding: 13px 48px; font-size: 17px;
+    background: #e94560; color: white; border: none; border-radius: 8px;
+    cursor: pointer; font-weight: 700; letter-spacing: 1px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    pointer-events: all;
+}
+#gameOver button:hover { transform: scale(1.06); box-shadow: 0 0 30px rgba(233,69,96,0.4); }
+#controls {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.18); font-size: 10px; letter-spacing: 0.5px;
+    pointer-events: none; z-index: 10; text-align: center;
+}
+#controls kbd {
+    display: inline-block; background: rgba(255,255,255,0.06); padding: 1px 7px;
+    border-radius: 3px; font-family: inherit; border: 1px solid rgba(255,255,255,0.08);
+}
+</style>
+</head>
+<body>
+
+<div id="wrapper">
+<canvas id="c" width="1000" height="500"></canvas>
+
+<div id="hud">
+  <div class="hud-box">
+    <div class="lbl">Money</div>
+    <div class="v">$<span id="moneyDisplay">0</span></div>
+  </div>
+  <div class="hud-box" style="text-align:center;">
+    <div class="lbl">Distance</div>
+    <div class="v white"><span id="distDisplay">0</span>m</div>
+  </div>
+  <div class="hud-box hud-right">
+    <div class="lbl">Bike Health</div>
+    <div class="v red"><span id="healthDisplay">100</span>%</div>
+  </div>
+</div>
+
+<div id="trickPopup"></div>
+<div id="comboPopup"></div>
+<div id="moneyPopup"></div>
+
+<div id="gameOver">
+  <h1>CRASHED!</h1>
+  <div class="sub">Better luck next time</div>
+  <div class="stat dist">Distance: <span id="finalDist">0</span>m</div>
+  <div class="stat">Money Earned: $<span id="finalMoney">0</span></div>
+  <button id="restartBtn">RIDE AGAIN</button>
+</div>
+
+<div id="controls">
+  <kbd>&larr;</kbd> <kbd>&rarr;</kbd> Lean &bull;
+  <kbd>&uarr;</kbd> <kbd>&darr;</kbd> Tricks &bull;
+  <kbd>Space</kbd> Hop
+</div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 1000, H = 500;
+
+const GRAVITY = 0.45;
+const FRICTION = 0.985;
+const MAX_SPEED = 14;
+const WHEEL_RADIUS = 14;
+
+// ---- TRICK DEFINITIONS ----
+const TRICKS = [
+  { id:'seatgrab',   name:'Seat Grab',  keys:['ArrowUp'],    value:80,  dur:40,  desc:'Up' },
+  { id:'nacknac',    name:'Nac Nac',    keys:['ArrowDown'],  value:100, dur:45,  desc:'Down' },
+  { id:'heelclicker',name:'Heel Clicker',keys:['ArrowLeft'], value:120, dur:50,  desc:'Left' },
+  { id:'rodeo',      name:'Rodeo',      keys:['ArrowRight'], value:140, dur:55,  desc:'Right' },
+  { id:'backflip',   name:'Backflip!',  keys:['ArrowUp','ArrowLeft'], value:350, dur:70, desc:'Up+Left' },
+  { id:'frontflip',  name:'Frontflip!', keys:['ArrowDown','ArrowRight'], value:350, dur:70, desc:'Down+Right' },
+  { id:'superman',   name:'Superman!',  keys:['ArrowUp','ArrowRight'], value:450, dur:80, desc:'Up+Right' },
+  { id:'candyman',   name:'Candy Bar!', keys:['ArrowDown','ArrowLeft'], value:400, dur:75, desc:'Down+Left' },
+];
+
+// ---- GAME STATE ----
+const state = {
+  money: 0, distance: 0, health: 100, maxHealth: 100,
+  speed: 8, maxSpeed: MAX_SPEED,
+  x: 300, y: 300, vy: 0, rot: 0, angVel: 0,
+  onGround: true, crashed: false, running: true,
+  trick: null, trickTimer: 0, trickProgress: 0,
+  completedTricks: [], airTime: 0, combo: 0,
+  terrain: [], terrainLen: 0,
+  cameraX: 0,
+  particles: [],
+  moneyPopups: [],
+  trickPopupTimer: 0, comboPopupTimer: 0,
+  wheelRot: 0,
+  frame: 0,
+};
+
+// ---- TERRAIN GENERATION ----
+function generateTerrain() {
+  const points = [];
+  const n = 800;
+  const step = 12;
+  for (let i = 0; i < n; i++) {
+    const x = i * step;
+    let y = H - 120;
+    const base = H - 120;
+    const t = i / n;
+    y += Math.sin(t * 12) * 18;
+    y += Math.sin(t * 27) * 8;
+    y += Math.sin(t * 45) * 4;
+    if (i > 30 && i % 100 < 55 && i % 100 > 15) {
+      const rampPhase = (i % 100 - 15) / 40;
+      y -= Math.sin(rampPhase * Math.PI) * 52;
+    }
+    if (i > 200 && i % 150 < 70 && i % 150 > 10) {
+      const rp = (i % 150 - 10) / 60;
+      y -= Math.sin(rp * Math.PI) * 70;
+    }
+    if (i > 450 && i % 120 < 50 && i % 120 > 8) {
+      const rp = (i % 120 - 8) / 42;
+      y -= Math.sin(rp * Math.PI) * 60;
+    }
+    const roll = Math.sin(i * 0.007) * 10;
+    y += roll;
+    points.push({ x, y });
+  }
+  state.terrain = points;
+  state.terrainLen = points.length * step;
+}
+
+function getTerrainY(x) {
+  const pts = state.terrain;
+  if (!pts || pts.length < 2) return H - 120;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (x >= pts[i].x && x < pts[i + 1].x) {
+      const t = (x - pts[i].x) / (pts[i + 1].x - pts[i].x);
+      return pts[i].y + (pts[i + 1].y - pts[i].y) * t;
+    }
+  }
+  if (x < pts[0].x) return pts[0].y;
+  return pts[pts.length - 1].y;
+}
+
+function getTerrainAngle(x) {
+  const pts = state.terrain;
+  if (!pts || pts.length < 2) return 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (x >= pts[i].x && x < pts[i + 1].x) {
+      const dy = pts[i + 1].y - pts[i].y;
+      const dx = pts[i + 1].x - pts[i].x;
+      return Math.atan2(dy, dx);
+    }
+  }
+  return 0;
+}
+
+// ---- PARTICLES ----
+function spawnParticles(x, y, color, count, spread) {
+  for (let i = 0; i < count; i++) {
+    state.particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * spread,
+      vy: -Math.random() * spread * 0.8 - 1,
+      life: 60 + Math.random() * 30,
+      maxLife: 60 + Math.random() * 30,
+      color,
+      size: 2 + Math.random() * 3,
+    });
+  }
+}
+
+function spawnMoneyPopup(amount, x, y) {
+  state.moneyPopups.push({ amount, x, y, life: 60, maxLife: 60 });
+}
+
+// ---- BIKE DRAWING ----
+function drawBike(x, y, rot, wheelRot, trickId, progress) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+
+  const s = 0.9;
+  const wb = 42 * s;
+  const wheelY = 14 * s;
+  const axle1 = -wb / 2;
+  const axle2 = wb / 2;
+
+  // Rear wheel
+  drawWheel(axle1, wheelY, WHEEL_RADIUS * s, wheelRot);
+  // Front wheel
+  drawWheel(axle2, wheelY, WHEEL_RADIUS * s, wheelRot);
+
+  // Suspension / forks
+  ctx.strokeStyle = '#888';
+  ctx.lineWidth = 2.5 * s;
+  ctx.beginPath();
+  ctx.moveTo(axle1, wheelY - 4 * s);
+  ctx.lineTo(axle1 + 6 * s, -10 * s);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(axle2, wheelY - 4 * s);
+  ctx.lineTo(axle2 - 4 * s, -2 * s);
+  ctx.stroke();
+
+  // Frame
+  ctx.strokeStyle = '#e94560';
+  ctx.lineWidth = 3.5 * s;
+  ctx.beginPath();
+  ctx.moveTo(axle1, wheelY);
+  ctx.lineTo(axle1 + 14 * s, -16 * s);
+  ctx.lineTo(axle2 - 10 * s, -14 * s);
+  ctx.lineTo(axle2, wheelY);
+  ctx.stroke();
+
+  // Seat
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.ellipse(axle1 + 16 * s, -18 * s, 12 * s, 4 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Handlebars
+  ctx.strokeStyle = '#aaa';
+  ctx.lineWidth = 2.5 * s;
+  ctx.beginPath();
+  ctx.moveTo(axle2 - 4 * s, -2 * s);
+  ctx.lineTo(axle2 + 2 * s, -18 * s);
+  ctx.lineTo(axle2 + 12 * s, -22 * s);
+  ctx.stroke();
+
+  // Rider
+  const riderSit = 1 - progress * 0.3;
+  const riderLean = trickId ? 0.2 : 0;
+  ctx.strokeStyle = '#ffcc66';
+  ctx.lineWidth = 3 * s;
+  ctx.lineCap = 'round';
+
+  // Body
+  ctx.beginPath();
+  ctx.moveTo(axle1 + 14 * s, -20 * s * riderSit);
+  ctx.lineTo(axle1 + 8 * s, -36 * s * riderSit + riderLean * 5);
+  ctx.stroke();
+
+  // Arms
+  ctx.beginPath();
+  ctx.moveTo(axle1 + 8 * s, -30 * s * riderSit + riderLean * 3);
+  ctx.lineTo(axle2 + 4 * s, -22 * s);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(axle1 + 8 * s, -30 * s * riderSit + riderLean * 3);
+  ctx.lineTo(axle2 + 8 * s, -24 * s);
+  ctx.stroke();
+
+  // Head / Helmet
+  ctx.fillStyle = '#e94560';
+  ctx.beginPath();
+  ctx.arc(axle1 + 6 * s, -40 * s * riderSit + riderLean * 6, 7 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.arc(axle1 + 4 * s, -42 * s * riderSit + riderLean * 6, 3.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs (if not doing legs-up trick)
+  if (!trickId || (trickId !== 'superman' && trickId !== 'candyman')) {
+    ctx.strokeStyle = '#2d3436';
+    ctx.lineWidth = 3 * s;
+    ctx.beginPath();
+    ctx.moveTo(axle1 + 16 * s, -16 * s * riderSit);
+    ctx.lineTo(axle1 + 22 * s, -8 * s);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(axle1 + 14 * s, -16 * s * riderSit);
+    ctx.lineTo(axle1 + 8 * s, -6 * s);
+    ctx.stroke();
+  }
+
+  // Exhaust
+  ctx.fillStyle = '#555';
+  ctx.fillRect(axle1 + 4 * s, wheelY - 10 * s, 4 * s, 8 * s);
+
+  ctx.restore();
+}
+
+function drawWheel(x, y, r, rot) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 5; i++) {
+    const a = rot + (i * Math.PI * 2) / 5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ---- TRICK SYSTEM ----
+function detectTrick(keysPressed) {
+  const pressed = Array.from(keysPressed).sort();
+  for (const trick of TRICKS) {
+    const needed = [...trick.keys].sort();
+    if (pressed.length === needed.length && pressed.every((k, i) => k === needed[i])) {
+      return trick;
+    }
+  }
+  return null;
+}
+
+function startTrick(trick) {
+  if (state.trick || state.onGround) return;
+  state.trick = trick;
+  state.trickTimer = trick.dur;
+  state.trickProgress = 0;
+}
+
+function completeTrick() {
+  if (!state.trick) return;
+  const trick = state.trick;
+  let bonus = trick.value;
+  state.completedTricks.push(trick);
+  state.combo++;
+  const comboMult = Math.min(state.combo, 5);
+  bonus = Math.floor(bonus * (1 + (comboMult - 1) * 0.3));
+  if (state.combo >= 3) bonus = Math.floor(bonus * 1.5);
+  state.money += bonus;
+
+  spawnParticles(state.x, state.y - 30, '#ffd700', 12, 6);
+  spawnMoneyPopup(bonus, state.x, state.y - 50);
+
+  const popup = document.getElementById('trickPopup');
+  popup.textContent = trick.name;
+  popup.style.opacity = 1;
+  state.trickPopupTimer = 50;
+
+  if (state.combo >= 2) {
+    const cp = document.getElementById('comboPopup');
+    cp.textContent = `${state.combo}x Combo! +${Math.floor(bonus * 0.5)} bonus`;
+    cp.style.opacity = 1;
+    state.comboPopupTimer = 45;
+  }
+
+  state.trick = null;
+  state.trickProgress = 0;
+}
+
+function failTrick() {
+  if (state.trick) {
+    state.trick = null;
+    state.trickProgress = 0;
+    state.combo = 0;
+  }
+}
+
+// ---- UPDATE ----
+function update() {
+  if (!state.running || state.crashed) return;
+  state.frame++;
+
+  const keys = keyState;
+  const groundY = getTerrainY(state.x);
+  const terrainAngle = getTerrainAngle(state.x);
+
+  // Speed control
+  if (keys.has('ArrowRight')) {
+    state.speed = Math.min(state.speed + 0.3, state.maxSpeed);
+  }
+  if (keys.has('ArrowLeft')) {
+    state.speed = Math.max(state.speed - 0.4, 2);
+  }
+
+  if (state.onGround) {
+    // Follow terrain
+    state.rot *= 0.85;
+    state.rot += terrainAngle * 0.15;
+    state.angVel = 0;
+    state.y = groundY - WHEEL_RADIUS * 0.9;
+    state.vy = 0;
+
+    state.wheelRot += state.speed * 0.08;
+
+    // Speed terrain effect
+    const slopeEffect = Math.sin(terrainAngle) * 0.4;
+    state.speed -= slopeEffect * 0.15;
+    state.speed = Math.max(state.speed, 1);
+
+    // Bunny hop
+    if (keys.has(' ')) {
+      state.vy = -6.5;
+      state.onGround = false;
+      spawnParticles(state.x, groundY, '#8B7355', 6, 4);
+    }
+
+    // Check for launch (going off ramp fast enough)
+    const slope = Math.sin(terrainAngle);
+    if (slope < -0.2 && state.speed > 6) {
+      state.vy = -Math.abs(slope) * state.speed * 0.35;
+      state.onGround = false;
+      state.angVel = -slope * 0.02;
+    }
+  } else {
+    // Airborne physics
+    state.vy += GRAVITY;
+    state.rot += state.angVel;
+    state.angVel *= 0.98;
+    state.x += Math.cos(state.rot) * state.speed * 0.3;
+    state.y += state.vy;
+    state.airTime++;
+
+    // Lean control in air
+    if (keys.has('ArrowUp')) {
+      state.angVel -= 0.025;
+    }
+    if (keys.has('ArrowDown')) {
+      state.angVel += 0.025;
+    }
+
+    // Trick detection
+    const trickKeys = new Set();
+    for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+      if (keys.has(k)) trickKeys.add(k);
+    }
+    if (trickKeys.size > 0 && !state.trick) {
+      const trick = detectTrick(trickKeys);
+      if (trick) {
+        startTrick(trick);
+      }
+    }
+
+    // Trick progress
+    if (state.trick) {
+      state.trickTimer--;
+      state.trickProgress = 1 - state.trickTimer / state.trick.dur;
+      if (state.trickTimer <= 0) {
+        completeTrick();
+      }
+    }
+
+    // Landing detection
+    const targetY = groundY - WHEEL_RADIUS * 0.9;
+    if (state.y >= targetY) {
+      state.y = targetY;
+      state.vy = 0;
+      const impactSpeed = Math.abs(state.angVel) * 20 + Math.abs(state.speed * Math.sin(state.rot));
+      const landingAngle = Math.abs(state.rot - terrainAngle);
+
+      if (landingAngle > 0.6 || impactSpeed > 8) {
+        // Crash!
+        crash();
+        return;
+      }
+
+      // Smooth landing
+      state.rot = terrainAngle;
+      state.angVel = 0;
+      state.onGround = true;
+
+      spawnParticles(state.x, groundY, '#8B7355', 8, 5);
+
+      if (state.airTime > 15) {
+        const landingBonus = Math.floor(state.airTime * 1.5) + (state.completedTricks.length > 0 ? 50 : 0);
+        state.money += landingBonus;
+        spawnMoneyPopup(landingBonus, state.x + 20, state.y - 30);
+      }
+
+      // Reset air stats
+      state.airTime = 0;
+      state.completedTricks = [];
+      if (!state.trick) state.combo = 0;
+      state.trick = null;
+      state.trickProgress = 0;
+    }
+  }
+
+  // Move forward
+  const moveX = Math.cos(state.rot) * state.speed * 0.8;
+  state.x += moveX;
+
+  if (state.x > state.cameraX + W * 0.6) {
+    state.cameraX = state.x - W * 0.6;
+  }
+
+  // Distance
+  state.distance = Math.max(state.distance, Math.floor(state.x / 5));
+
+  // Passive money from distance
+  if (state.frame % 30 === 0) {
+    state.money += Math.floor(state.distance / 100) + 1;
+  }
+
+  // Update particles
+  state.particles = state.particles.filter(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.05;
+    p.life--;
+    return p.life > 0;
+  });
+
+  // Money popups
+  state.moneyPopups = state.moneyPopups.filter(m => {
+    m.y -= 1.2;
+    m.life--;
+    return m.life > 0;
+  });
+
+  // Popup timers
+  if (state.trickPopupTimer > 0) {
+    state.trickPopupTimer--;
+    if (state.trickPopupTimer <= 0) {
+      document.getElementById('trickPopup').style.opacity = 0;
+    }
+  }
+  if (state.comboPopupTimer > 0) {
+    state.comboPopupTimer--;
+    if (state.comboPopupTimer <= 0) {
+      document.getElementById('comboPopup').style.opacity = 0;
+    }
+  }
+
+  // Update HUD
+  document.getElementById('moneyDisplay').textContent = state.money;
+  document.getElementById('distDisplay').textContent = state.distance;
+  document.getElementById('healthDisplay').textContent = Math.max(0, Math.floor(state.health));
+
+  if (state.health <= 0) {
+    gameOver();
+  }
+}
+
+function crash() {
+  if (state.crashed) return;
+  state.crashed = true;
+  state.health -= 25;
+  spawnParticles(state.x, state.y, '#e94560', 25, 10);
+  state.speed *= 0.3;
+  if (state.health <= 0) {
+    gameOver();
+  } else {
+    setTimeout(() => {
+      state.crashed = false;
+      state.rot = getTerrainAngle(state.x);
+      state.angVel = 0;
+      state.onGround = true;
+      state.trick = null;
+      state.airTime = 0;
+      state.completedTricks = [];
+    }, 800);
+  }
+}
+
+function gameOver() {
+  state.running = false;
+  document.getElementById('finalMoney').textContent = state.money;
+  document.getElementById('finalDist').textContent = state.distance;
+  document.getElementById('gameOver').style.display = 'flex';
+}
+
+// ---- RENDER ----
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Sky gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0f0c29');
+  grad.addColorStop(0.5, '#302b63');
+  grad.addColorStop(1, '#24243e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  for (let i = 0; i < 60; i++) {
+    const sx = (i * 137.5 + state.cameraX * 0.01) % W;
+    const sy = (i * 97.3 + 20) % (H * 0.5);
+    const sz = 0.5 + Math.sin(state.frame * 0.02 + i) * 0.5;
+    ctx.fillRect(sx, sy, sz, sz);
+  }
+
+  // Mountains (parallax)
+  drawMountains(state.cameraX * 0.2, H - 160, '#1a1a3e', 200, 60);
+  drawMountains(state.cameraX * 0.35, H - 140, '#1e1e44', 150, 45);
+
+  // Terrain
+  drawTerrain();
+
+  // Speed lines
+  if (state.speed > 9) {
+    ctx.strokeStyle = `rgba(255,255,255,${(state.speed - 9) * 0.02})`;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      const lx = Math.random() * W;
+      const ly = 100 + Math.random() * (H - 200);
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx - state.speed * 3, ly);
+      ctx.stroke();
+    }
+  }
+
+  // Bike
+  const screenX = state.x - state.cameraX;
+  const screenY = state.y;
+  drawBike(screenX, screenY, state.rot, state.wheelRot,
+    state.trick ? state.trick.id : null, state.trickProgress);
+
+  // Particles
+  for (const p of state.particles) {
+    const sx = p.x - state.cameraX;
+    const alpha = p.life / p.maxLife;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(sx, p.y, p.size * alpha, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Money popups
+  for (const m of state.moneyPopups) {
+    const sx = m.x - state.cameraX;
+    const alpha = m.life / m.maxLife;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#4ecdc4';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(`+$${m.amount}`, sx, m.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // Speed bar
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillRect(20, H - 30, 150, 12);
+  ctx.fillStyle = state.speed > 10 ? '#e94560' : '#4ecdc4';
+  ctx.fillRect(22, H - 28, (state.speed / state.maxSpeed) * 146, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.font = '8px Arial';
+  ctx.textAlign = 'left';
+  ctx.fillText('SPEED', 24, H - 21);
+
+  // Speed value
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = '10px Arial';
+  ctx.textAlign = 'right';
+  ctx.fillText(Math.floor(state.speed * 10) + 'km/h', 168, H - 20);
+
+  // Tire marks / jump arc trail - simplified
+  if (!state.onGround && state.airTime > 5) {
+    ctx.strokeStyle = 'rgba(255,215,0,0.1)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 8]);
+    ctx.beginPath();
+    const arcX = screenX;
+    const arcY = state.y - state.vy * 2;
+    ctx.moveTo(screenX, screenY);
+    ctx.lineTo(arcX, arcY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawMountains(offset, baseY, color, width, height) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, baseY + height);
+  for (let x = 0; x <= W; x += 4) {
+    const wx = x + offset;
+    const y = baseY + Math.sin(wx * 0.003) * height * 0.8
+               + Math.sin(wx * 0.007) * height * 0.4
+               + Math.sin(wx * 0.015) * height * 0.2;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, baseY + height);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawTerrain() {
+  const pts = state.terrain;
+  if (!pts || pts.length < 2) return;
+
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i < pts.length; i++) {
+    const sx = pts[i].x - state.cameraX;
+    if (sx < -50) continue;
+    if (sx > W + 50) break;
+    if (!started) {
+      ctx.moveTo(sx, pts[i].y);
+      started = true;
+    } else {
+      ctx.lineTo(sx, pts[i].y);
+    }
+  }
+
+  // Complete the path down and back
+  const lastPt = pts[pts.length - 1];
+  ctx.lineTo(lastPt.x - state.cameraX, H + 20);
+  ctx.lineTo(pts[0].x - state.cameraX, H + 20);
+  ctx.closePath();
+
+  // Terrain fill
+  const grad = ctx.createLinearGradient(0, H - 180, 0, H);
+  grad.addColorStop(0, '#2d1f3d');
+  grad.addColorStop(0.3, '#1a1a2e');
+  grad.addColorStop(1, '#0f0f1a');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Terrain surface line
+  ctx.strokeStyle = '#4a3a5a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let started2 = false;
+  for (let i = 0; i < pts.length; i++) {
+    const sx = pts[i].x - state.cameraX;
+    if (sx < -50) continue;
+    if (sx > W + 50) break;
+    if (!started2) {
+      ctx.moveTo(sx, pts[i].y);
+      started2 = true;
+    } else {
+      ctx.lineTo(sx, pts[i].y);
+    }
+  }
+  ctx.stroke();
+
+  // Road surface highlight
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  let started3 = false;
+  for (let i = 0; i < pts.length; i++) {
+    const sx = pts[i].x - state.cameraX;
+    if (sx < -50) continue;
+    if (sx > W + 50) break;
+    if (!started3) {
+      ctx.moveTo(sx, pts[i].y - 2);
+      started3 = true;
+    } else {
+      ctx.lineTo(sx, pts[i].y - 2);
+    }
+  }
+  ctx.stroke();
+}
+
+// ---- GAME LOOP ----
+function gameLoop() {
+  if (state.running) {
+    update();
+  }
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+// ---- KEYBOARD ----
+const keyState = new Set();
+document.addEventListener('keydown', (e) => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) {
+    e.preventDefault();
+  }
+  if (e.key === ' ' && !state.onGround && !state.running) return;
+  keyState.add(e.key);
+});
+document.addEventListener('keyup', (e) => {
+  keyState.delete(e.key);
+});
+
+// ---- RESTART ----
+document.getElementById('restartBtn').addEventListener('click', restartGame);
+
+function restartGame() {
+  document.getElementById('gameOver').style.display = 'none';
+  document.getElementById('trickPopup').style.opacity = 0;
+  document.getElementById('comboPopup').style.opacity = 0;
+  state.money = 0;
+  state.distance = 0;
+  state.health = state.maxHealth;
+  state.speed = 8;
+  state.x = 300;
+  state.y = H - 120 - WHEEL_RADIUS;
+  state.vy = 0;
+  state.rot = 0;
+  state.angVel = 0;
+  state.onGround = true;
+  state.crashed = false;
+  state.running = true;
+  state.trick = null;
+  state.trickTimer = 0;
+  state.trickProgress = 0;
+  state.completedTricks = [];
+  state.airTime = 0;
+  state.combo = 0;
+  state.cameraX = 0;
+  state.particles = [];
+  state.moneyPopups = [];
+  state.trickPopupTimer = 0;
+  state.comboPopupTimer = 0;
+  state.frame = 0;
+  generateTerrain();
+}
+
+// ---- INIT ----
+generateTerrain();
+state.y = getTerrainY(state.x) - WHEEL_RADIUS * 0.9;
+gameLoop();
+</script>
+</body>
+</html>
